@@ -7,15 +7,15 @@ A compact button system with inherited CSS parameters, native behavior, optional
 
 ## Installation
 
-This README describes the `1.0` development API. Version `1.0.0-dev.2` is available as a locally built tarball and is not published to npm.
+This README describes the `1.0` development API. Version `1.0.0-dev.2` is available on the npm `dev` channel.
 
-Install the tarball from its local path:
+Install the exact development version:
 
 ```bash
-npm install --save-exact ./btn-kit-1.0.0-dev.2.tgz
+npm install --save-exact btn-kit@1.0.0-dev.2
 ```
 
-The published `dev` tag provides `1.0.0-dev.1`. The npm `latest` channel still provides `0.1.4` with the previous API.
+The npm `latest` channel still provides `0.1.4` with the previous API.
 
 Import the stylesheet once, after your reset:
 

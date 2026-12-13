@@ -71,6 +71,8 @@
   vertical-align: middle;
   overflow: visible;
   appearance: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   cursor: pointer;
   transition:
     color var(--bk-state-duration, 250ms) var(--bk-state-easing, cubic-bezier(0.2, 0, 0, 1)),
@@ -173,27 +175,49 @@
   pointer-events: none;
 }
 
+@property --_bk-hover-alpha {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --_bk-pressed-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 .bk::before {
   content: "";
   z-index: 0;
   border-radius: inherit;
   background: var(--bk-state-color, currentColor);
-  opacity: 0;
+  --_bk-hover-alpha: 0;
+  --_bk-pressed-progress: 0;
+  opacity: calc(
+    var(--_bk-hover-alpha) +
+    (var(--_bk-pressed-opacity) - var(--_bk-hover-alpha)) *
+    var(--_bk-pressed-progress)
+  );
   overflow: hidden;
-  transition: opacity var(--bk-state-duration, 250ms)
+  transition:
+    --_bk-hover-alpha var(--bk-state-duration, 250ms)
+    var(--bk-state-easing, cubic-bezier(0.2, 0, 0, 1)),
+    --_bk-pressed-progress var(--bk-state-duration, 125ms)
     var(--bk-state-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 @media (hover: hover) and (pointer: fine) {
   .bk:where(:hover)::before {
-    opacity: var(--_bk-hover-opacity);
+    --_bk-hover-alpha: var(--_bk-hover-opacity);
     --_bk-ripple-base: calc(var(--_bk-hover-opacity) / var(--_bk-pressed-opacity));
   }
 }
 
 .bk:where(:active, [data-bk-pressed])::before {
-  opacity: var(--_bk-pressed-opacity);
-  transition: none;
+  --_bk-pressed-progress: 1;
+  transition: --_bk-hover-alpha var(--bk-state-duration, 250ms)
+    var(--bk-state-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 @property --_bk-ripple-radius {
@@ -215,6 +239,9 @@
 }
 
 .bk:where([data-bk-ripple])::before {
+  --_bk-pressed-progress: 0;
+  /* Resume Hover from the current wave fill when its mask is released. */
+  --_bk-hover-alpha: calc(var(--_bk-pressed-opacity) * var(--_bk-ripple-base));
   opacity: var(--_bk-pressed-opacity);
   transition: --_bk-ripple-base var(--bk-state-duration, 250ms)
     var(--bk-state-easing, cubic-bezier(0.2, 0, 0, 1));
@@ -270,6 +297,8 @@
 }
 
 .bk:where(:disabled, .bk--disabled, [aria-disabled="true"], [aria-busy="true"])::before {
+  --_bk-hover-alpha: 0;
+  --_bk-pressed-progress: 0;
   opacity: 0;
   transition: none;
 }

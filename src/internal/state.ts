@@ -142,6 +142,8 @@ export function ownAttributes(element: ButtonElement) {
 
 export function buttonResources(element: ButtonElement, blocked: () => boolean) {
   const attrs = ownAttributes(element);
+  // Safari needs a touch listener for prompt native :active feedback.
+  const touchstart = () => {};
   let factory: RippleFactory | false = false;
   let effect: RippleHandle | undefined;
   const clear = () => attrs.release('data-bk-pressed');
@@ -157,6 +159,7 @@ export function buttonResources(element: ButtonElement, blocked: () => boolean) 
   element.addEventListener('keydown', keydown);
   element.addEventListener('keyup', clear);
   element.addEventListener('blur', clear);
+  element.addEventListener('touchstart', touchstart, { passive: true });
   return {
     update(next: RippleFactory | false = false) {
       if (blocked()) clear();
@@ -180,6 +183,7 @@ export function buttonResources(element: ButtonElement, blocked: () => boolean) 
         element.removeEventListener('keydown', keydown);
         element.removeEventListener('keyup', clear);
         element.removeEventListener('blur', clear);
+        element.removeEventListener('touchstart', touchstart);
         attrs.dispose();
       }
     },

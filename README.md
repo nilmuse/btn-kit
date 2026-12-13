@@ -12,7 +12,7 @@ This README describes the `1.0` development API. The npm `latest` channel still 
 Install and pin this prerelease once it is available in the registry:
 
 ```bash
-npm install --save-exact btn-kit@1.0.0-dev.0
+npm install --save-exact btn-kit@1.0.0-dev.1
 ```
 
 The `dev` tag tracks development releases; `latest` keeps the previous API until a stable release is published.

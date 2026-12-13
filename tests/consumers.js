@@ -11,13 +11,16 @@ const consumers = `${output}/consumers`;
 await mkdir(consumers, { recursive: true });
 const npm = process.env.npm_execpath;
 assert.ok(npm, 'Run through npm run test:consumers to use the current npm CLI');
-const pack = JSON.parse(
-  execFileSync(
-    process.execPath,
-    [npm, 'pack', '--ignore-scripts', '--json', '--pack-destination', output],
-    { encoding: 'utf8' },
+const [pack] = Object.values(
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [npm, 'pack', '--ignore-scripts', '--json', '--pack-destination', output],
+      { encoding: 'utf8' },
+    ),
   ),
-)[0];
+);
+assert.equal(typeof pack?.filename, 'string', 'npm pack must return an archive filename');
 const archive = `${output}/${pack.filename}`;
 const packedConsumer = `${output}/packed-consumer`;
 const packedLibrary = `${packedConsumer}/node_modules/btn-kit`;

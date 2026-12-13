@@ -35,7 +35,7 @@ jobs:
           assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.(0|[1-9]\d*)$/);
           assert.equal(process.env.RELEASE_TAG, `v${version}`);
           NODE
-      - run: npm install -g npm@11.21.3
+      - run: npm install -g npm@latest
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chromium webkit
       - run: npm publish --tag dev --access public --provenance

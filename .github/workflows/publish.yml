@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BTN_KIT_TEST_OUTPUT: .work/checks
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.work/browsers
     steps:
       - uses: actions/checkout@v4
         with:

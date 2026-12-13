@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import { rolldown } from 'rolldown';
 
 const output = resolve(process.env.BTN_KIT_TEST_OUTPUT || '.work/checks');
-const consumers = `${output}/consumers`;
+const packedConsumer = `${output}/packed-consumer`;
+const consumers = `${packedConsumer}/consumers`;
 await mkdir(consumers, { recursive: true });
 const npm = process.env.npm_execpath;
 assert.ok(npm, 'Run through npm run test:consumers to use the current npm CLI');
@@ -22,7 +24,6 @@ const [pack] = Object.values(
 );
 assert.equal(typeof pack?.filename, 'string', 'npm pack must return an archive filename');
 const archive = `${output}/${pack.filename}`;
-const packedConsumer = `${output}/packed-consumer`;
 const packedLibrary = `${packedConsumer}/node_modules/btn-kit`;
 await mkdir(packedLibrary, { recursive: true });
 await writeFile(
@@ -40,6 +41,7 @@ for (const [name, code] of Object.entries({
 })) {
   const file = `${consumers}/${name}.mjs`;
   await writeFile(file, code);
+  assert.equal(createRequire(file).resolve('btn-kit'), resolve(packedLibrary, 'dist/index.cjs'));
   const bundle = await rolldown({ input: file, platform: 'browser', external: ['vue'] });
   const { output: chunks } = await bundle.generate({ format: 'esm', minify: true });
   await bundle.close();

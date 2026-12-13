@@ -801,6 +801,32 @@ try {
         ),
         'native keyboard activations are not synthesized or duplicated',
       );
+      const touchPage = await browser.newPage({ hasTouch: true });
+      try {
+        await touchPage.goto(`http://127.0.0.1:${server.address().port}`);
+        await touchPage.waitForFunction(() => window.lib);
+        await touchPage.evaluate(() => {
+          document.querySelector('main').innerHTML =
+            '<button id="touch-native" class="bk" type="button"><span class="bk__content">Tap</span></button>';
+          window.touchActions = 0;
+          window.lib.attachButton(document.querySelector('#touch-native'));
+          document
+            .querySelector('#touch-native')
+            .addEventListener('click', () => window.touchActions++);
+        });
+        await touchPage.locator('#touch-native').tap();
+        await touchPage.locator('#touch-native').tap();
+        check(
+          await touchPage.evaluate(
+            () =>
+              window.touchActions === 2 &&
+              !document.querySelector('#touch-native').hasAttribute('data-bk-pressed'),
+          ),
+          'touchstart workaround preserves one native activation per tap without JS Pressed',
+        );
+      } finally {
+        await touchPage.close();
+      }
       check(report.errors.length === 0, 'no page errors', report.errors);
       check(report.warnings.length === 0, 'no Vue/hydration warnings', report.warnings);
       console.log(`${name} ${report.version}: ${report.checks.length} runtime checks PASS`);

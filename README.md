@@ -7,15 +7,15 @@ A compact button system with inherited CSS parameters, native behavior, optional
 
 ## Installation
 
-This README describes the `1.0` development API. The npm `latest` channel still provides `0.1.4` with the previous API.
+This README describes the `1.0` development API. Version `1.0.0-dev.2` is available as a locally built tarball and is not published to npm.
 
-Install and pin this prerelease once it is available in the registry:
+Install the tarball from its local path:
 
 ```bash
-npm install --save-exact btn-kit@1.0.0-dev.1
+npm install --save-exact ./btn-kit-1.0.0-dev.2.tgz
 ```
 
-The `dev` tag tracks development releases; `latest` keeps the previous API until a stable release is published.
+The published `dev` tag provides `1.0.0-dev.1`. The npm `latest` channel still provides `0.1.4` with the previous API.
 
 Import the stylesheet once, after your reset:
 
@@ -73,6 +73,8 @@ The first click is admitted; further clicks are blocked while Progress is true. 
 Disabled anchors lose `href`, use `role="link"` and leave Tab order. Progress anchors lose `href` while preserving focusability. Unblocking restores the latest destination. Guards check current native/ARIA availability on click and auxclick. Attach before application root capture listeners; ancestor capture remains outside the guard. An admitted dispatch is not reconsidered after a callback changes state.
 
 `dispose()` releases the effect, listeners and keyboard feedback. It restores owned fields only when they still contain the controller's last write; href uses the latest desired value. Repeated disposal and updates after disposal are safe. Call dispose before replacing a root, then attach the new root.
+
+Behavior and Btn share one empty passive `touchstart` listener per root to improve Safari's native `:active` feedback. Updates reuse it; disposal, root replacement and Vue unmount remove it. It does not cancel gestures, synthesize activation or replace application handlers.
 
 The root exports `ButtonElement`, `ButtonOptions`, `ButtonController`, `RippleFactory` and `RippleHandle` as types. Root and Ripple imports work without Vue or a DOM.
 
@@ -221,7 +223,7 @@ Set public custom properties on an ancestor or an individual button. Defaults li
 | `--bk-disabled-opacity` | `0.38`; use `1` to avoid extra fading |
 | `--bk-spinner-size`, `--bk-spinner-color` | Icon size, `currentColor`; space reserved before Progress |
 | `--bk-group-gap` | `0.5rem`; Merge always uses zero gap |
-| `--bk-state-duration`, `--bk-state-easing` | `250ms`, `cubic-bezier(.2, 0, 0, 1)` |
+| `--bk-state-duration`, `--bk-state-easing` | Hover, color and Ripple base transitions: `250ms`; Pressed release: `125ms`. An explicit duration overrides both. Easing: `cubic-bezier(.2, 0, 0, 1)` |
 | `--bk-ripple-duration`, `--bk-ripple-fade-duration`, `--bk-ripple-easing` | `750ms` at the boundary (90% at the center), `750ms`, `cubic-bezier(.61, 1, .88, 1)`; growth and fading start together |
 | `--bk-spinner-duration` | `800ms`, linear rotation |
 
@@ -246,7 +248,24 @@ Native `disabled` styles buttons, including disabled fieldsets and their first-l
 
 `aria-busy="true"` shows the spinner and visually hides content while preserving its space and accessible name. Progress alone keeps normal colors and opacity. Disabled + Progress retains both the faded appearance and spinner. **CSS and ARIA do not block activation.** Use Behavior or Btn for Progress and blocked links, or supply equivalent application guards. Busy does not guarantee a screen reader announcement; use an application status region when needed.
 
-Pressed appears immediately; release uses the state duration and easing (250ms by default). A press shorter than a display frame is not guaranteed its own visible frame. Native keyboard focus remains visible and can be overridden with ordinary CSS. Reduced motion stops transitions and spinner rotation while keeping the indicator visible. Forced colors uses system colors and borders.
+Pressed appears immediately and fades over 125ms without delay, using the existing state easing. Hover enters and leaves over 250ms. Setting `--bk-state-duration` preserves a shared custom duration for both; `--bk-state-easing` also applies to both. Disabled and Progress immediately interrupt the State Layer. A press shorter than a display frame is not guaranteed its own visible frame. Native keyboard focus remains visible and can be overridden with ordinary CSS. Reduced motion stops transitions and spinner rotation while keeping the indicator visible. Forced colors uses system colors and borders.
+
+The root uses `touch-action: manipulation` to avoid double-tap zoom delays while allowing panning and pinch-to-zoom. Native tap highlight is transparent because the State Layer provides feedback. These ordinary CSS properties can be overridden by the application.
+
+### Safari touch feedback
+
+Safari can show CSS-only `:active` feedback late or only after release. Behavior and Btn include the passive listener described above. CSS-only consumers can optionally register the same empty listener on each native root; JavaScript does not control Pressed:
+
+```js
+const element = document.querySelector('button.bk');
+const onTouchStart = () => {};
+element.addEventListener('touchstart', onTouchStart, { passive: true });
+
+// When releasing this root:
+// element.removeEventListener('touchstart', onTouchStart);
+```
+
+No inline handler is added automatically. An existing application touch handler remains yours. Actual feedback timing depends on Safari, the device and page scale; check short taps, holding, scrolling from the button and pinch-to-zoom in your application.
 
 Check contrast on the actual surface in normal, hover, pressed and focus states. Custom colors are not corrected automatically. A 28px round icon button needs target-area and spacing assessment; its bounding box alone does not establish accessibility compliance.
 

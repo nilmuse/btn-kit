@@ -183,7 +183,13 @@ try {
       const explicit = await measure('explicit');
       for (const key of ['height', 'width', 'radius', 'background', 'color'])
         check(implicit[key] === explicit[key], `implicit/explicit ${key}`);
-      check(implicit.transition === '0.25s', 'working state duration');
+      check(implicit.transition === '0.25s, 0.125s', 'independent Hover and Pressed defaults');
+      check(
+        (await page
+          .locator('#implicit')
+          .evaluate((element) => getComputedStyle(element).touchAction)) === 'manipulation',
+        'touch gestures allow panning and pinch without double-tap zoom',
+      );
       await page.locator('#implicit').hover();
       await page.waitForTimeout(270);
       near(Number((await measure('implicit')).layer), 0.08, 'default Hover opacity', 0.001);
@@ -236,13 +242,13 @@ try {
         await page.mouse.down();
         const pressed = await measure(id);
         near(Number(pressed.layer), expected, `${variant} immediate short Pressed`, 0.001);
-        check(pressed.transition === '0s', `${variant} Pressed has no entry delay`);
+        check(pressed.transition === '0.25s', `${variant} entry leaves only Hover transition`);
         await page.waitForTimeout(24);
         await page.mouse.up();
         const release = await page.locator(`#${id}`).evaluate((element) => {
           const animation = element
             .getAnimations({ subtree: true })
-            .find((item) => item.transitionProperty === 'opacity');
+            .find((item) => item.transitionProperty === '--_bk-pressed-progress');
           if (!animation) return null;
           animation.pause();
           const duration = animation.effect.getTiming().duration;
@@ -252,12 +258,116 @@ try {
           return { duration, midpoint, end: Number(getComputedStyle(element, '::before').opacity) };
         });
         check(
-          release?.duration === 250 && release.midpoint > 0.08 && release.midpoint < expected,
+          release?.duration === 125 && release.midpoint > 0.08 && release.midpoint < expected,
           `${variant} short press releases smoothly`,
           release,
         );
         near(release.end, 0.08, `${variant} release returns to Hover`, 0.001);
       }
+      await set(button('timing'));
+      const timing = page.locator('#timing');
+      await timing.hover();
+      const hoverDuration = await timing.evaluate((element) => {
+        const animation = element
+          .getAnimations({ subtree: true })
+          .find((item) => item.transitionProperty === '--_bk-hover-alpha');
+        const duration = animation.effect.getTiming().duration;
+        animation.finish();
+        return duration;
+      });
+      check(hoverDuration === 250, 'Hover still enters over 250 ms');
+      await page.mouse.move(1190, 890);
+      await timing.evaluate((element) => {
+        for (const animation of element.getAnimations({ subtree: true })) animation.finish();
+        element.setAttribute('data-bk-pressed', '');
+      });
+      near(
+        Number((await measure('timing')).layer),
+        0.18,
+        'non-Hover Pressed enters immediately',
+        0.001,
+      );
+      const releaseToNormal = await timing.evaluate((element) => {
+        element.removeAttribute('data-bk-pressed');
+        getComputedStyle(element, '::before').opacity;
+        const animation = element
+          .getAnimations({ subtree: true })
+          .find((item) => item.transitionProperty === '--_bk-pressed-progress');
+        const result = animation.effect.getTiming();
+        animation.finish();
+        return [
+          result.duration,
+          result.delay,
+          result.easing,
+          getComputedStyle(element, '::before').opacity,
+        ];
+      });
+      check(
+        JSON.stringify(releaseToNormal) ===
+          JSON.stringify([125, 0, 'cubic-bezier(0.2, 0, 0, 1)', '0']),
+        'Pressed releases to Normal in 125 ms without delay',
+        releaseToNormal,
+      );
+      for (const attribute of ['disabled', 'aria-disabled', 'aria-busy']) {
+        const interrupted = await timing.evaluate((element, attribute) => {
+          element.setAttribute('data-bk-pressed', '');
+          getComputedStyle(element, '::before').opacity;
+          element.removeAttribute('data-bk-pressed');
+          getComputedStyle(element, '::before').opacity;
+          element.setAttribute(attribute, attribute === 'disabled' ? '' : 'true');
+          const opacity = getComputedStyle(element, '::before').opacity;
+          const animations = element
+            .getAnimations({ subtree: true })
+            .filter((item) => item instanceof CSSTransition).length;
+          element.removeAttribute(attribute);
+          return [opacity, animations, getComputedStyle(element, '::before').opacity];
+        }, attribute);
+        check(
+          JSON.stringify(interrupted) === '["0",0,"0"]',
+          `${attribute} interrupts fade without revival`,
+          interrupted,
+        );
+      }
+      await timing.evaluate((element) => {
+        element.parentElement.style.setProperty('--bk-state-duration', '600ms');
+        element.parentElement.style.setProperty('--bk-state-easing', 'linear');
+      });
+      check(
+        (await measure('timing')).transition === '0.6s, 0.6s',
+        'inherited state duration still overrides both channels',
+      );
+      const customTiming = await timing.evaluate((element) => {
+        element.setAttribute('data-bk-pressed', '');
+        getComputedStyle(element, '::before').opacity;
+        element.removeAttribute('data-bk-pressed');
+        getComputedStyle(element, '::before').opacity;
+        const animation = element
+          .getAnimations({ subtree: true })
+          .find((item) => item.transitionProperty === '--_bk-pressed-progress');
+        const result = animation.effect.getTiming();
+        animation.finish();
+        return [result.duration, result.delay, result.easing];
+      });
+      check(
+        JSON.stringify(customTiming) === '[600,0,"linear"]',
+        'inherited duration/easing overrides drive the actual release',
+        customTiming,
+      );
+      await timing.evaluate((element) => {
+        element.style.setProperty('--bk-state-duration', '0ms');
+        element.setAttribute('data-bk-pressed', '');
+      });
+      near(
+        Number((await measure('timing')).layer),
+        0.18,
+        'zero duration preserves immediate Pressed',
+        0.001,
+      );
+      await timing.evaluate((element) => element.removeAttribute('data-bk-pressed'));
+      check(
+        (await measure('timing')).layer === '0',
+        'local zero duration suppresses release animation',
+      );
       await set(
         `<div style="--bk-pressed-opacity:.26">${['contained', 'outlined', 'text'].map((variant) => button(`override-${variant}`, `bk--${variant}`)).join('')}</div>`,
       );
@@ -656,7 +766,7 @@ try {
           '',
           'Save',
           'aria-busy="true" style="--bk-spinner-duration:1s;--bk-spinner-color:rgb(12,34,56)"',
-        ),
+        ) + button('media-feedback'),
       );
       check(
         (await measure('media')).spinnerColor === 'rgb(12, 34, 56)' &&
@@ -670,11 +780,42 @@ try {
           (await measure('media')).transition === '0s',
         'Reduced motion retains static spinner',
       );
+      await page
+        .locator('#media-feedback')
+        .evaluate((element) => element.setAttribute('data-bk-pressed', ''));
+      near(
+        Number((await measure('media-feedback')).layer),
+        0.18,
+        'Reduced motion retains static Pressed',
+        0.001,
+      );
+      await page
+        .locator('#media-feedback')
+        .evaluate((element) => element.removeAttribute('data-bk-pressed'));
+      check(
+        (await measure('media-feedback')).layer === '0',
+        'Reduced motion removes Pressed release fade',
+      );
       await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
       const forcedSupported = await page.evaluate(
         () => matchMedia('(forced-colors: active)').matches,
       );
       if (forcedSupported) {
+        await page
+          .locator('#media-feedback')
+          .evaluate((element) => element.setAttribute('data-bk-pressed', ''));
+        check(
+          (await measure('media-feedback')).transition === '0s' &&
+            Number((await measure('media-feedback')).layer) > 0,
+          'Forced colors retains static Pressed without transitions',
+        );
+        await page
+          .locator('#media-feedback')
+          .evaluate((element) => element.setAttribute('aria-busy', 'true'));
+        check(
+          (await measure('media-feedback')).layer === '0',
+          'Forced colors Progress interrupts Pressed',
+        );
         const forced = await measure('media');
         check(
           forced.borderColor === forced.color && forced.spinnerColor === forced.color,

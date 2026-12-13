@@ -553,6 +553,127 @@ if (typeof window !== 'undefined') {
       'Router unblock navigates once to latest destination',
     );
     routerApp.unmount();
+
+    const touchListeners = new Map();
+    const nativeAdd = EventTarget.prototype.addEventListener;
+    const nativeRemove = EventTarget.prototype.removeEventListener;
+    EventTarget.prototype.addEventListener = function (type, listener, options) {
+      if (type === 'touchstart' && options?.passive === true) {
+        check(!options.capture, 'touch workaround uses bubble phase');
+        const listeners = touchListeners.get(this) ?? new Set();
+        listeners.add(listener);
+        touchListeners.set(this, listeners);
+      }
+      return nativeAdd.call(this, type, listener, options);
+    };
+    EventTarget.prototype.removeEventListener = function (type, listener, options) {
+      if (type === 'touchstart' && !(typeof options === 'boolean' ? options : options?.capture))
+        touchListeners.get(this)?.delete(listener);
+      return nativeRemove.call(this, type, listener, options);
+    };
+    const touchCount = (element) => touchListeners.get(element)?.size ?? 0;
+    try {
+      const sample = make();
+      let touches = 0;
+      const appTouch = () => {
+        touches++;
+      };
+      sample.ontouchstart = appTouch;
+      sample.addEventListener('touchstart', appTouch);
+      for (let cycle = 0; cycle < 3; cycle++) {
+        const owner = attachButton(sample);
+        for (let update = 0; update < 3; update++) owner.update();
+        check(touchCount(sample) === 1, 'Behavior owns one passive touch listener across updates');
+        const event = new Event('touchstart', { cancelable: true });
+        sample.dispatchEvent(event);
+        check(
+          !event.defaultPrevented && !sample.hasAttribute('data-bk-pressed'),
+          'touch workaround leaves native activation and Pressed to the browser',
+        );
+        owner.dispose();
+        owner.dispose();
+        check(touchCount(sample) === 0, 'Behavior repeated disposal removes its touch listener');
+      }
+      check(
+        touches >= 3 && sample.ontouchstart === appTouch,
+        'application touch listeners and handler property survive',
+      );
+      throws(
+        () =>
+          attachButton(sample, {
+            ripple: () => {
+              throw new TypeError('attach failed');
+            },
+          }),
+        'failed attach propagates factory error',
+      );
+      check(touchCount(sample) === 0, 'failed attach cleans up touch listener');
+      const throwing = attachButton(sample, {
+        ripple: () => ({
+          update() {},
+          dispose() {
+            throw new Error('dispose failed');
+          },
+        }),
+      });
+      try {
+        throwing.dispose();
+      } catch {
+        /* The owning finally must still release listeners. */
+      }
+      check(touchCount(sample) === 0, 'throwing effect cleanup still releases touch listener');
+      attachButton(sample).dispose();
+      check(touchCount(sample) === 0, 'failed cleanup does not retain Behavior ownership');
+
+      const touchHost = document.createElement('div');
+      host.append(touchHost);
+      for (let cycle = 0; cycle < 2; cycle++) {
+        const asLink = ref(false),
+          revision = ref(0);
+        const touchApp = createApp({
+          render: () =>
+            h(
+              Btn,
+              {
+                href: asLink.value ? '#touch' : undefined,
+                'data-revision': revision.value,
+                onTouchstart: appTouch,
+              },
+              () => 'Touch',
+            ),
+        });
+        touchApp.mount(touchHost);
+        let current = touchHost.firstElementChild;
+        check(touchCount(current) === 1, 'Vue mount reuses one passive touch listener');
+        for (let update = 0; update < 3; update++) {
+          revision.value++;
+          await nextTick();
+        }
+        check(touchCount(current) === 1, 'Vue updates do not accumulate passive listeners');
+        const before = touches;
+        current.dispatchEvent(new Event('touchstart'));
+        check(touches === before + 1, 'Vue application touch callback is preserved');
+        for (const link of [true, false]) {
+          const previous = current;
+          asLink.value = link;
+          await nextTick();
+          current = touchHost.firstElementChild;
+          check(
+            touchCount(previous) === 0 && touchCount(current) === 1,
+            'Vue root replacement transfers touch listener without accumulation',
+          );
+        }
+        touchApp.unmount();
+        check(touchCount(current) === 0, 'Vue unmount cleans up passive touch listener');
+      }
+      check(
+        [...touchListeners.values()].every((listeners) => listeners.size === 0),
+        'all owned touch listeners released',
+      );
+    } finally {
+      EventTarget.prototype.addEventListener = nativeAdd;
+      EventTarget.prototype.removeEventListener = nativeRemove;
+    }
     return checks;
   };
 }

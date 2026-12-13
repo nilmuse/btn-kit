@@ -1,0 +1,41 @@
+name: publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event.release.prerelease
+    runs-on: ubuntu-latest
+    env:
+      BTN_KIT_TEST_OUTPUT: .work/checks
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.work/browsers
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: Validate dev release
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { name, version } = require('./package.json');
+          assert.equal(name, 'btn-kit');
+          assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.(0|[1-9]\d*)$/);
+          assert.equal(process.env.RELEASE_TAG, `v${version}`);
+          NODE
+      - run: npm install -g npm@11.21.3
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium webkit
+      - run: npm publish --tag dev --access public --provenance

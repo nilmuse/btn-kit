@@ -1,75 +1,116 @@
 {
   "name": "btn-kit",
-  "version": "0.1.4",
-  "description": "btn-kit is a Vue 3 component for creating buttons for web applications. Built-in features include icon support, different button types and sizes, states, effects.",
-  "author": "ux-ui.pro",
-  "homepage": "https://btn-kit.ux-ui.pro",
+  "version": "1.0.0-dev.0",
+  "description": "A compact, parameter-driven CSS button system with inherited themes, sizes, shapes and visual states.",
+  "author": "Maxim <m@nilmuse.com>",
+  "homepage": "https://github.com/nilmuse/btn-kit",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ux-ui-pro/btn-kit.git"
+    "url": "git+https://github.com/nilmuse/btn-kit.git"
   },
   "bugs": {
-    "url": "https://github.com/ux-ui-pro/btn-kit/issues"
+    "url": "https://github.com/nilmuse/btn-kit/issues"
   },
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
-  "main": "./dist/btn-kit.umd.cjs",
-  "module": "./dist/btn-kit.js",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
   "exports": {
     ".": {
-      "import": "./dist/btn-kit.js",
-      "require": "./dist/btn-kit.umd.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./btn-kit.css": "./dist/btn-kit.css",
+    "./ripple": {
+      "import": {
+        "types": "./dist/ripple.d.ts",
+        "default": "./dist/ripple.js"
+      },
+      "require": {
+        "types": "./dist/ripple.d.cts",
+        "default": "./dist/ripple.cjs"
+      }
+    },
+    "./vue": {
+      "import": {
+        "types": "./dist/vue.d.ts",
+        "default": "./dist/vue.js"
+      },
+      "require": {
+        "types": "./dist/vue.d.cts",
+        "default": "./dist/vue.cjs"
+      }
     }
   },
-  "exclude": [
-    "src/App.vue",
-    "src/main.js"
-  ],
   "scripts": {
-    "build": "vite build",
-    "lint:js": "eslint --ext .js,.vue .",
-    "lint:prettier": "prettier --check .",
-    "lint": "yarn lint:js && yarn lint:prettier",
-    "lintfix": "prettier --write --list-different . && yarn lint:js --fix"
+    "clean": "rimraf dist",
+    "build": "tsdown",
+    "lint": "biome check src/index.ts src/types.ts src/behavior.ts src/ripple.ts src/vue.ts src/internal src/css.d.ts src/btn-kit.css tests tsdown.config.ts",
+    "lint:fix": "biome check src/index.ts src/types.ts src/behavior.ts src/ripple.ts src/vue.ts src/internal src/css.d.ts src/btn-kit.css tests tsdown.config.ts --write",
+    "format": "biome format --write src/index.ts src/types.ts src/behavior.ts src/ripple.ts src/vue.ts src/internal src/css.d.ts src/btn-kit.css tests tsdown.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:smoke": "node --test \"tests/**/*.test.js\"",
+    "test:browser": "node tests/css.browser.js && node tests/runtime.browser.js",
+    "pack:check": "npm pack --dry-run && publint && attw --pack . --profile node16 --exclude-entrypoints btn-kit.css",
+    "verify": "npm run lint && npm run typecheck && npm run build && npm run test:smoke && npm run test:browser && npm run test:consumers && npm run pack:check",
+    "prepublishOnly": "npm run clean && npm run verify",
+    "test:consumers": "node tests/consumers.js"
   },
   "dependencies": {},
   "devDependencies": {
-    "@vitejs/plugin-vue": "^4.3.4",
-    "vite": "^4.4.9",
-    "vue": "^3.3.4",
-    "eslint": "^7.32.0 || ^8.2.0",
-    "eslint-config-airbnb-base": "^15.0.0",
-    "eslint-config-prettier": "^9.0.0",
-    "eslint-plugin-import": "^2.25.2",
-    "eslint-plugin-prettier": "^5.0.0",
-    "eslint-plugin-vue": "^9.17.0",
-    "prettier": "^3.0.3",
-    "sass": "^1.68.0"
+    "@arethetypeswrong/cli": "^0.18.3",
+    "@biomejs/biome": "2.4.16",
+    "@nilmuse/biome-config": "^0.1.3",
+    "@nilmuse/tsconfig-base": "^0.1.3",
+    "@nilmuse/tsdown-config": "^0.1.3",
+    "@tsdown/css": "^0.22.3",
+    "@types/node": "25.9.2",
+    "playwright": "1.62.1",
+    "publint": "^0.3.21",
+    "rimraf": "6.1.3",
+    "tsdown": "0.22.3",
+    "typescript": "6.0.3",
+    "vue": "3.5.46",
+    "vue-router": "4.6.5"
   },
   "keywords": [
-    "vue",
     "button",
-    "ripple",
-    "component",
-    "custom",
-    "shape",
-    "rounded",
-    "round",
-    "sizes",
-    "buttons",
-    "variation",
-    "href",
-    "disabled",
-    "router",
-    "vuejs",
-    "click",
-    "progress",
-    "contained",
-    "outlined",
-    "text",
-    "theme"
-  ]
+    "css",
+    "custom-properties",
+    "theme",
+    "icon",
+    "spinner",
+    "group"
+  ],
+  "types": "./dist/index.d.ts",
+  "style": "./dist/btn-kit.css",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  }
 }

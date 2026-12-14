@@ -7,12 +7,12 @@ A compact button system with inherited CSS parameters, native behavior, optional
 
 ## Installation
 
-This README describes the `1.0` development API. Version `1.0.0-dev.2` is available on the npm `dev` channel.
+This README describes the `1.0` development API. Version `1.0.0-dev.3` is available on the npm `dev` channel.
 
 Install the exact development version:
 
 ```bash
-npm install --save-exact btn-kit@1.0.0-dev.2
+npm install --save-exact btn-kit@1.0.0-dev.3
 ```
 
 The npm `latest` channel still provides `0.1.4` with the previous API.
@@ -172,7 +172,7 @@ Use one modifier from each row. Omit a modifier to use the default.
 | Shape | `bk--square`, `bk--rounded`, `bk--round` | `rounded` |
 | Icons | `bk--icon-start`, `bk--icon-end`, both, or `bk--icon-only` | Text |
 
-Sizes have minimum heights of 28/36/44/52px at root 16px. Rounded radii are 6/8/10/12px, derived as `max(0px, H / 4 - .0625rem)`; Square and Round use their own shapes. Typography, icons and spacing use discrete presets; changing height alone does not switch those presets.
+Sizes have minimum heights of 28/36/44/52px at root 16px. Where `corner-shape: superellipse(1.5)` is supported, Rounded (including the default shape) uses radii of 10/13/16/19px, derived as `max(0px, H * .375 - .03125rem)`. Other browsers retain ordinary Rounded corners with radii of 6/8/10/12px, derived as `max(0px, H / 4 - .0625rem)`. Square and Round are unchanged. The existing `--bk-radius` override takes precedence in both cases; Hover, Pressed and Ripple follow the button contour, and Merge keeps its internal corners square. Focus remains native and unclipped. Typography, icons and spacing use discrete presets; changing height alone does not switch those presets.
 
 ```html
 <button class="bk bk--icon-start" type="button">
@@ -225,7 +225,7 @@ Set public custom properties on an ancestor or an individual button. Defaults li
 | `--bk-group-gap` | `0.5rem`; Merge always uses zero gap |
 | `--bk-state-duration`, `--bk-state-easing` | Hover, color and Ripple base transitions: `250ms`; Pressed release: `125ms`. An explicit duration overrides both. Easing: `cubic-bezier(.2, 0, 0, 1)` |
 | `--bk-ripple-duration`, `--bk-ripple-fade-duration`, `--bk-ripple-easing` | `750ms` at the boundary (90% at the center), `750ms`, `cubic-bezier(.61, 1, .88, 1)`; growth and fading start together |
-| `--bk-spinner-duration` | `800ms`, linear rotation |
+| `--bk-spinner-duration` | `825ms`, linear rotation |
 
 Use valid CSS colors and lengths; line height is a positive number and opacity ranges from 0 to 1. `--_bk-*` properties and `data-bk-*` attributes are private. Applications own width, layout and other ordinary CSS properties. The root's two pseudo-elements belong to the library.
 
@@ -247,6 +247,8 @@ Use valid CSS colors and lengths; line height is a positive number and opacity r
 Native `disabled` styles buttons, including disabled fieldsets and their first-legend exception. `bk--disabled` provides explicit disabled styling for links; it does not prevent navigation or events.
 
 `aria-busy="true"` shows the spinner and visually hides content while preserving its space and accessible name. Progress alone keeps normal colors and opacity. Disabled + Progress retains both the faded appearance and spinner. **CSS and ARIA do not block activation.** Use Behavior or Btn for Progress and blocked links, or supply equivalent application guards. Busy does not guarantee a screen reader announcement; use an application status region when needed.
+
+The spinner uses a thick conic-gradient ring when CSS gradients and mask compositing are supported. Its thickness scales with its diameter (5px at 24px). Other browsers and forced-colors mode retain a border spinner.
 
 Pressed appears immediately and fades over 125ms without delay, using the existing state easing. Hover enters and leaves over 250ms. Setting `--bk-state-duration` preserves a shared custom duration for both; `--bk-state-easing` also applies to both. Disabled and Progress immediately interrupt the State Layer. A press shorter than a display frame is not guaranteed its own visible frame. Native keyboard focus remains visible and can be overridden with ordinary CSS. Reduced motion stops transitions and spinner rotation while keeping the indicator visible. Forced colors uses system colors and borders.
 

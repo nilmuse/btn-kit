@@ -112,9 +112,16 @@ try {
           layerColor: before.backgroundColor,
           layerInset: before.insetInlineStart,
           layerRadius: before.borderStartStartRadius,
+          cornerShape: style.getPropertyValue('corner-shape'),
+          layerShape: before.getPropertyValue('corner-shape'),
           spinner: after.content,
           spinnerSize: after.width,
           spinnerColor: after.borderTopColor,
+          spinnerBorder: after.borderTopWidth,
+          spinnerPadding: after.paddingTop,
+          spinnerBackground: after.backgroundImage,
+          spinnerMask: after.maskImage,
+          spinnerComposite: after.maskComposite,
           animation: after.animationName,
           duration: after.animationDuration,
           transition: before.transitionDuration,
@@ -124,12 +131,15 @@ try {
         };
       });
     try {
+      const shapedCorners = await page.evaluate(() =>
+        CSS.supports('corner-shape', 'superellipse(1.5)'),
+      );
       let markup = '';
       const presets = {
-        lt: [28, 12, 16, 16, 4, 6],
-        sm: [36, 14, 20, 20, 6, 8],
-        md: [44, 14, 20, 20, 8, 10],
-        lg: [52, 16, 24, 24, 8, 12],
+        lt: [28, 12, 16, 16, 4, shapedCorners ? 10 : 6],
+        sm: [36, 14, 20, 20, 6, shapedCorners ? 13 : 8],
+        md: [44, 14, 20, 20, 8, shapedCorners ? 16 : 10],
+        lg: [52, 16, 24, 24, 8, shapedCorners ? 19 : 12],
       };
       for (const size of Object.keys(presets)) {
         markup += '<div>';
@@ -153,6 +163,12 @@ try {
             `${size}/${variant} compact outer padding`,
           );
           near(parseFloat(value.radius), radius, `${size}/${variant} radius`);
+          check(
+            value.layerRadius === value.radius &&
+              value.layerShape === value.cornerShape &&
+              (!shapedCorners || value.cornerShape === 'superellipse(1.5)'),
+            `${size}/${variant} button and State Layer share corner geometry`,
+          );
           check(
             value.background === (variant === 'contained' ? 'rgb(85, 85, 85)' : 'rgba(0, 0, 0, 0)'),
             `${size}/${variant} background`,
@@ -181,7 +197,7 @@ try {
       }
       const implicit = await measure('implicit');
       const explicit = await measure('explicit');
-      for (const key of ['height', 'width', 'radius', 'background', 'color'])
+      for (const key of ['height', 'width', 'radius', 'cornerShape', 'background', 'color'])
         check(implicit[key] === explicit[key], `implicit/explicit ${key}`);
       check(implicit.transition === '0.25s, 0.125s', 'independent Hover and Pressed defaults');
       check(
@@ -479,20 +495,134 @@ try {
       check((await measure('square')).radius === '0px', 'Square');
       check(parseFloat((await measure('round')).radius) >= 999, 'Round');
       check((await measure('radius')).radius === '5px', 'public radius overrides shape');
+      for (const id of ['square', 'round', 'radius'])
+        check(
+          (await measure(id)).cornerShape !== 'superellipse(1.5)',
+          `${id} keeps ordinary corner shape`,
+        );
       await page.locator('#square').evaluate((element) => {
         element.classList.remove('bk--square');
         element.style.setProperty('--bk-height', '80px');
       });
-      near(parseFloat((await measure('square')).radius), 19, 'Rounded follows custom height');
+      near(
+        parseFloat((await measure('square')).radius),
+        shapedCorners ? 29.5 : 19,
+        'Rounded follows custom height',
+      );
       await page
         .locator('#square')
-        .evaluate((element) => element.style.setProperty('--bk-height', '2px'));
+        .evaluate((element) => element.style.setProperty('--bk-height', '1px'));
       near(parseFloat((await measure('square')).radius), 0, 'Rounded clamps at zero');
       near((await measure('link')).height, 44, 'anchor shares sizing');
       check(
         (await page.locator('#link').ariaSnapshot()).includes('link "Guide"'),
         'native link semantics',
       );
+
+      await set(
+        `<div style="--bk-radius:7px">${button('inherited-radius')}${button('local-radius', '', 'Save', 'style="--bk-radius:11px"')}${button('reset-radius', '', 'Save', 'style="--bk-radius:initial"')}</div>`,
+      );
+      for (const [id, radius] of [
+        ['inherited-radius', 7],
+        ['local-radius', 11],
+        ['reset-radius', shapedCorners ? 16 : 10],
+      ]) {
+        const value = await measure(id);
+        near(parseFloat(value.radius), radius, `${id} public radius precedence`);
+        check(value.layerRadius === value.radius, `${id} State Layer follows override`);
+      }
+
+      for (const direction of ['ltr', 'rtl']) {
+        await set(
+          `<div dir="${direction}" class="bk-group bk-group--merge">${[0, 1, 2]
+            .map((index) => button(`contour-${index}`, 'bk--outlined'))
+            .join('')}</div>` +
+            button('contour-default') +
+            button('contour-square', 'bk--square') +
+            button('contour-round', 'bk--round') +
+            button(
+              'contour-override',
+              'bk--outlined',
+              'Save',
+              'style="--bk-radius:5px;--bk-border-width:3px"',
+            ),
+        );
+        for (const id of [
+          'contour-0',
+          'contour-1',
+          'contour-2',
+          'contour-default',
+          'contour-square',
+          'contour-round',
+          'contour-override',
+        ]) {
+          const element = page.locator(`#${id}`);
+          await element.evaluate((button) => {
+            button.style.cssText +=
+              ';background:black;border-color:transparent;--bk-state-color:black;--bk-hover-opacity:0;--bk-pressed-opacity:1;--bk-state-duration:0ms';
+            button.querySelector('.bk__content').style.visibility = 'hidden';
+          });
+          const host = await element.screenshot();
+          await element.evaluate((button) => {
+            button.style.background = 'transparent';
+            button.setAttribute('data-bk-pressed', '');
+          });
+          check(
+            host.equals(await element.screenshot()),
+            `${direction}/${id} host and Pressed rasterized contours match`,
+          );
+          await element.evaluate((button) => {
+            button.removeAttribute('data-bk-pressed');
+            button.style.setProperty('--bk-hover-opacity', '1');
+          });
+          await element.hover();
+          check(
+            host.equals(await element.screenshot()),
+            `${direction}/${id} host and Hover rasterized contours match`,
+          );
+          await page.mouse.move(1190, 890);
+        }
+        if (output)
+          await page.screenshot({ path: join(output, `${name}-rounded-${direction}.png`) });
+      }
+
+      const removedCornerEnhancements = await page.evaluate(() => {
+        let removed = 0;
+        for (const sheet of document.styleSheets) {
+          for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
+            const rule = sheet.cssRules[index];
+            if (rule instanceof CSSSupportsRule && rule.conditionText.includes('corner-shape')) {
+              sheet.deleteRule(index);
+              removed++;
+            }
+          }
+        }
+        return removed;
+      });
+      check(removedCornerEnhancements === 1, 'omit corner-shape enhancement to test fallback');
+      await page.locator('main').evaluate(
+        (main, markup) => (main.innerHTML = markup),
+        Object.keys(presets)
+          .map((size) => button(`fallback-${size}`, `bk--${size}`))
+          .join('') +
+          button('fallback-height', '', 'Save', 'style="--bk-height:80px"') +
+          button('fallback-radius', '', 'Save', 'style="--bk-radius:5px"'),
+      );
+      for (const [id, radius] of [
+        ['lt', 6],
+        ['sm', 8],
+        ['md', 10],
+        ['lg', 12],
+        ['height', 19],
+        ['radius', 5],
+      ]) {
+        const value = await measure(`fallback-${id}`);
+        near(parseFloat(value.radius), radius, `${id} keeps original fallback radius`);
+        check(
+          value.layerRadius === value.radius && value.cornerShape !== 'superellipse(1.5)',
+          `${id} fallback State Layer follows ordinary rounding`,
+        );
+      }
 
       for (const border of [0, 1, 3]) {
         await set(
@@ -633,7 +763,7 @@ try {
         'Progress immediately suppresses feedback without Disabled opacity',
       );
       check(unavailable.layerColor === 'rgb(1, 2, 3)', 'state color override');
-      check(unavailable.duration === '0.8s', 'working spinner duration');
+      check(unavailable.duration === '0.825s', 'working spinner duration');
       const admitted = await page.locator('#feedback').evaluate((element) => {
         let count = 0;
         element.addEventListener('click', () => {
@@ -673,9 +803,9 @@ try {
       );
       near(middle.paddingStart, 20, 'Merge seam padding compensation');
       check(
-        first.corners.join() === '10px,0px,10px,0px' &&
+        first.corners.join() === (shapedCorners ? '16px,0px,16px,0px' : '10px,0px,10px,0px') &&
           middle.corners.every((value) => value === '0px') &&
-          last.corners.join() === '0px,10px,0px,10px',
+          last.corners.join() === (shapedCorners ? '0px,16px,0px,16px' : '0px,10px,0px,10px'),
         'Merge logical corners',
         { first, middle, last },
       );
@@ -760,16 +890,107 @@ try {
         );
       }
 
+      const spinnerSizes = { lt: 16, sm: 20, md: 20, lg: 24 };
+      await set(
+        Object.keys(spinnerSizes)
+          .flatMap((size) =>
+            ['contained', 'outlined', 'text'].map((variant) =>
+              button(
+                `spinner-${size}-${variant}`,
+                `bk--${size} bk--${variant}`,
+                'Save',
+                'aria-busy="true"',
+              ),
+            ),
+          )
+          .join(''),
+      );
+      for (const [size, diameter] of Object.entries(spinnerSizes)) {
+        for (const variant of ['contained', 'outlined', 'text']) {
+          const spinner = await measure(`spinner-${size}-${variant}`);
+          near(parseFloat(spinner.spinnerSize), diameter, `${size}/${variant} spinner diameter`);
+          near(
+            parseFloat(spinner.spinnerPadding),
+            (diameter * 5) / 24,
+            `${size}/${variant} ring thickness`,
+          );
+          check(
+            spinner.spinnerBackground.includes('conic-gradient') &&
+              spinner.spinnerBackground.includes(spinner.color) &&
+              spinner.spinnerMask !== 'none' &&
+              spinner.spinnerComposite.includes('exclude') &&
+              spinner.spinnerBorder === '0px',
+            `${size}/${variant} gradient ring uses content color`,
+            spinner,
+          );
+        }
+      }
+      const removedEnhancements = await page.evaluate(() => {
+        let removed = 0;
+        for (const sheet of document.styleSheets) {
+          for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
+            const rule = sheet.cssRules[index];
+            if (rule instanceof CSSSupportsRule && rule.conditionText.includes('conic-gradient')) {
+              sheet.deleteRule(index);
+              removed++;
+            }
+          }
+        }
+        return removed;
+      });
+      check(
+        removedEnhancements === 1,
+        'Simulate unsupported gradient or mask by omitting enhancement',
+      );
+      for (const size of Object.keys(spinnerSizes)) {
+        for (const variant of ['contained', 'outlined', 'text']) {
+          const spinner = await measure(`spinner-${size}-${variant}`);
+          check(
+            spinner.spinner !== 'none' &&
+              spinner.spinnerBackground === 'none' &&
+              spinner.spinnerMask === 'none' &&
+              spinner.spinnerBorder === '2px' &&
+              spinner.spinnerPadding === '0px' &&
+              spinner.spinnerColor === spinner.color &&
+              spinner.animation === 'bk-spin' &&
+              spinner.duration === '0.825s',
+            `${size}/${variant} unsupported-effect fallback stays visible and animated`,
+            spinner,
+          );
+        }
+      }
+      const rotationBefore = await page
+        .locator('#spinner-md-contained')
+        .evaluate((element) => getComputedStyle(element, '::after').transform);
+      await page.waitForTimeout(80);
+      check(
+        (await page
+          .locator('#spinner-md-contained')
+          .evaluate((element) => getComputedStyle(element, '::after').transform)) !==
+          rotationBefore,
+        'Fallback spinner rotates',
+      );
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const reducedFallback = await measure('spinner-md-contained');
+      check(
+        reducedFallback.animation === 'none' &&
+          reducedFallback.spinner !== 'none' &&
+          reducedFallback.spinnerBorder === '2px',
+        'Reduced motion retains visible fallback spinner',
+      );
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+
       await set(
         button(
           'media',
           '',
           'Save',
-          'aria-busy="true" style="--bk-spinner-duration:1s;--bk-spinner-color:rgb(12,34,56)"',
+          'aria-busy="true" style="--bk-spinner-size:24px;--bk-spinner-duration:1s;--bk-spinner-color:rgb(12,34,56)"',
         ) + button('media-feedback'),
       );
       check(
-        (await measure('media')).spinnerColor === 'rgb(12, 34, 56)' &&
+        (await measure('media')).spinnerBackground.includes('rgb(12, 34, 56)') &&
+          (await measure('media')).spinnerPadding === '5px' &&
           (await measure('media')).duration === '1s',
         'spinner overrides',
       );
@@ -777,6 +998,7 @@ try {
       check(
         (await measure('media')).animation === 'none' &&
           (await measure('media')).spinner !== 'none' &&
+          (await measure('media')).spinnerBackground.includes('conic-gradient') &&
           (await measure('media')).transition === '0s',
         'Reduced motion retains static spinner',
       );
@@ -818,7 +1040,14 @@ try {
         );
         const forced = await measure('media');
         check(
-          forced.borderColor === forced.color && forced.spinnerColor === forced.color,
+          forced.borderColor === forced.color &&
+            forced.spinnerColor === forced.color &&
+            forced.spinnerBackground === 'none' &&
+            forced.spinnerMask === 'none' &&
+            forced.spinnerBorder === '2px' &&
+            forced.spinnerPadding === '0px' &&
+            forced.spinner !== 'none' &&
+            forced.animation === 'bk-spin',
           'Forced colors system border and spinner',
           forced,
         );
@@ -832,6 +1061,11 @@ try {
         document.documentElement.style.fontSize = '32px';
       });
       near((await measure('media')).height, 88, '200% root rem sizing');
+      near(
+        parseFloat((await measure('media')).radius),
+        shapedCorners ? 32 : 20,
+        'Rounded radius scales with root rem size',
+      );
       check(report.errors.length === 0, 'no page errors', report.errors);
       report.pass = true;
     } finally {

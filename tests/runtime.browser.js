@@ -335,6 +335,23 @@ try {
             await window.hoverWave.ready;
             window.hoverWave.currentTime = 150;
           });
+          const contour = await page.locator('#pointer').evaluate((element) => {
+            const host = getComputedStyle(element);
+            const layer = getComputedStyle(element, '::before');
+            return {
+              matches:
+                host.borderRadius === layer.borderRadius &&
+                host.getPropertyValue('corner-shape') === layer.getPropertyValue('corner-shape'),
+              radius: host.borderStartStartRadius,
+              expected: CSS.supports('corner-shape', 'superellipse(1.5)') ? '16px' : '10px',
+              mask: layer.maskImage,
+            };
+          });
+          check(
+            contour.matches && contour.radius === contour.expected && contour.mask !== 'none',
+            `${variant}/${direction} actual Ripple shares the button corner contour`,
+            contour,
+          );
           await page.mouse.move(1050, 850);
           const tween = await page.evaluate(async () => {
             window.baseTween = window.pointer

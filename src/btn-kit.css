@@ -117,6 +117,18 @@
 .bk:where(.bk--round) {
   --_bk-shape: 9999px;
 }
+
+@supports (corner-shape: superellipse(1.5)) {
+  .bk:where(:not(.bk--square, .bk--round)) {
+    --_bk-shape: max(0px, calc(var(--_bk-height) * 0.375 - 0.03125rem));
+    corner-shape: superellipse(1.5);
+  }
+
+  .bk:where(:not(.bk--square, .bk--round))::before {
+    corner-shape: inherit;
+  }
+}
+
 .bk:where(.bk--icon-start) {
   --_bk-start: var(--_bk-icon-padding);
 }
@@ -274,12 +286,34 @@
   border-radius: 50%;
 }
 
+@supports (background-image: conic-gradient(from 45deg, transparent, currentColor)) and
+  (
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0)
+  ) and
+  (mask-composite: exclude) {
+  .bk::after {
+    border-width: 0;
+    padding: calc(var(--_bk-spinner) * 5 / 24);
+    background-image: conic-gradient(
+      from 45deg,
+      transparent,
+      var(--bk-spinner-color, currentColor)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+}
+
 .bk:where([aria-busy="true"]) > .bk__content {
   opacity: 0;
 }
 .bk:where([aria-busy="true"])::after {
   content: "";
-  animation: bk-spin var(--bk-spinner-duration, 800ms) linear infinite;
+  animation: bk-spin var(--bk-spinner-duration, 825ms) linear infinite;
 }
 @keyframes bk-spin {
   to {
@@ -371,6 +405,10 @@
     transition: none;
   }
   .bk::after {
+    padding: 0;
+    border-width: 2px;
+    background-image: none;
+    mask: none;
     border-color: ButtonText;
     border-inline-end-color: transparent;
   }

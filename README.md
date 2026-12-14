@@ -7,12 +7,12 @@ A compact button system with inherited CSS parameters, native behavior, optional
 
 ## Installation
 
-This README describes the `1.0` development API. Version `1.0.0-dev.3` is available on the npm `dev` channel.
+This README describes the `1.0` development API. Version `1.0.0-dev.4` is available on the npm `dev` channel.
 
 Install the exact development version:
 
 ```bash
-npm install --save-exact btn-kit@1.0.0-dev.3
+npm install --save-exact btn-kit@1.0.0-dev.4
 ```
 
 The npm `latest` channel still provides `0.1.4` with the previous API.
@@ -172,7 +172,9 @@ Use one modifier from each row. Omit a modifier to use the default.
 | Shape | `bk--square`, `bk--rounded`, `bk--round` | `rounded` |
 | Icons | `bk--icon-start`, `bk--icon-end`, both, or `bk--icon-only` | Text |
 
-Sizes have minimum heights of 28/36/44/52px at root 16px. Where `corner-shape: superellipse(1.5)` is supported, Rounded (including the default shape) uses radii of 10/13/16/19px, derived as `max(0px, H * .375 - .03125rem)`. Other browsers retain ordinary Rounded corners with radii of 6/8/10/12px, derived as `max(0px, H / 4 - .0625rem)`. Square and Round are unchanged. The existing `--bk-radius` override takes precedence in both cases; Hover, Pressed and Ripple follow the button contour, and Merge keeps its internal corners square. Focus remains native and unclipped. Typography, icons and spacing use discrete presets; changing height alone does not switch those presets.
+Sizes have minimum heights of 28/36/44/52px at root 16px. Rounded (including the default shape) uses `--bk-corner-smoothing: 1` by default: `superellipse(1.5)` with radii of 10/13/16/19px. Set `--bk-corner-smoothing: 0` to restore classic Rounded with radii of 6/8/10/12px; overriding `corner-shape: round` alone does not restore the classic radius. Intermediate values linearly interpolate the radius and the superellipse parameter. Square and Round are unchanged. Hover, Pressed and Ripple follow the button contour, and Merge keeps its internal corners square. Focus remains native and unclipped. Typography, icons and spacing use discrete presets; changing height alone does not switch those presets.
+
+For nominal height `H` and smoothing `s`, the radius is `max(0px, R₀ + (R₁ - R₀) * s)`, where `R₀ = H / 4 - .0625rem` and `R₁ = .375 * H - .03125rem`; the shape is `superellipse(1 + .5 * s)`. Numeric smoothing values are clamped to 0–1. Browsers without support for these calculations inside `superellipse()` use classic Rounded geometry regardless of smoothing. An explicit inherited or local `--bk-radius` takes precedence over the calculated radius at every smoothing value; the shape still follows smoothing.
 
 ```html
 <button class="bk bk--icon-start" type="button">
@@ -199,6 +201,7 @@ Set public custom properties on an ancestor or an individual button. Defaults li
 .actions {
   --bk-color: #174ea6;
   --bk-on-color: #ffffff;
+  --bk-corner-smoothing: 0;
 }
 
 .large-action {
@@ -216,6 +219,7 @@ Set public custom properties on an ancestor or an individual button. Defaults li
 | `--bk-padding-text`, `--bk-padding-icon` | Outer text/icon-side distances, derived from height and icon size |
 | `--bk-padding-block` | `0.25rem` inner vertical minimum |
 | `--bk-border-width`, `--bk-radius` | `1px`; radius derived from height and shape |
+| `--bk-corner-smoothing` | `1`; unitless number from `0` (classic Rounded) to `1` (`superellipse(1.5)`), interpolating shape and radius where supported |
 | `--bk-background`, `--bk-content-color`, `--bk-border-color` | Override resolved variation roles |
 | `--bk-state-color` | `currentColor` |
 | `--bk-hover-opacity`, `--bk-pressed-opacity` | Hover `0.08`; Pressed `0.18` for contained, `0.10` for outlined/text; one State Layer and one shared pressed override |

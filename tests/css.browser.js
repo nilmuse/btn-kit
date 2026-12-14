@@ -132,7 +132,7 @@ try {
       });
     try {
       const shapedCorners = await page.evaluate(() =>
-        CSS.supports('corner-shape', 'superellipse(1.5)'),
+        CSS.supports('corner-shape', 'superellipse(calc(1 + 0.5 * clamp(0, 0.5, 1)))'),
       );
       let markup = '';
       const presets = {
@@ -532,7 +532,75 @@ try {
         check(value.layerRadius === value.radius, `${id} State Layer follows override`);
       }
 
-      for (const direction of ['ltr', 'rtl']) {
+      for (const smoothing of [-1, 0, 0.25, 0.5, 0.75, 1, 2]) {
+        const effective = shapedCorners ? Math.max(0, Math.min(1, smoothing)) : 0;
+        await set(
+          `<div style="--bk-corner-smoothing:${smoothing}">${Object.keys(presets)
+            .flatMap((size) =>
+              ['', 'bk--rounded'].map((shape, index) =>
+                button(`smooth-${size}-${index}`, `bk--${size} ${shape}`),
+              ),
+            )
+            .join(
+              '',
+            )}${button('smooth-square', 'bk--square')}${button('smooth-round', 'bk--round')}${button('smooth-radius', '', 'Save', 'style="--bk-radius:5px"')}</div>`,
+        );
+        for (const [size, [height]] of Object.entries(presets)) {
+          for (const index of [0, 1]) {
+            const value = await measure(`smooth-${size}-${index}`);
+            near(
+              parseFloat(value.radius),
+              height / 4 - 1 + (height / 8 + 0.5) * effective,
+              `${size}/${index} inherited smoothing ${smoothing} interpolates radius`,
+            );
+            check(
+              value.layerRadius === value.radius &&
+                value.layerShape === value.cornerShape &&
+                (!shapedCorners ||
+                  value.cornerShape === `superellipse(${1 + 0.5 * effective})` ||
+                  (effective === 0 && value.cornerShape === 'round')),
+              `${size}/${index} smoothing ${smoothing} interpolates shape and State Layer`,
+              value,
+            );
+          }
+        }
+        check(
+          (await measure('smooth-square')).radius === '0px' &&
+            parseFloat((await measure('smooth-round')).radius) >= 999 &&
+            (await measure('smooth-square')).cornerShape !== 'superellipse(1.5)' &&
+            (await measure('smooth-round')).cornerShape !== 'superellipse(1.5)',
+          `smoothing ${smoothing} preserves Square and Round`,
+        );
+        near(parseFloat((await measure('smooth-radius')).radius), 5, 'radius overrides smoothing');
+      }
+
+      await set(
+        `<div style="--bk-corner-smoothing:0;--bk-radius:7px">${button('smooth-local', '', 'Save', 'style="--bk-corner-smoothing:.5;--bk-radius:initial"')}${button('smooth-reset', '', 'Save', 'style="--bk-corner-smoothing:initial;--bk-radius:initial"')}${button('smooth-inherited-radius')}${button('smooth-local-radius', '', 'Save', 'style="--bk-radius:0px"')}${button('smooth-height', '', 'Save', 'style="--bk-height:80px;--bk-corner-smoothing:calc(1 / 2);--bk-radius:initial"')}${button('smooth-clamp', '', 'Save', 'style="--bk-height:1px;--bk-corner-smoothing:.5;--bk-radius:initial"')}</div>`,
+      );
+      for (const [id, radius] of [
+        ['local', shapedCorners ? 13 : 10],
+        ['reset', shapedCorners ? 16 : 10],
+        ['inherited-radius', 7],
+        ['local-radius', 0],
+        ['height', shapedCorners ? 24.25 : 19],
+        ['clamp', 0],
+      ])
+        near(
+          parseFloat((await measure(`smooth-${id}`)).radius),
+          radius,
+          `${id} smoothing override`,
+        );
+      await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+      near(
+        parseFloat((await measure('smooth-local')).radius),
+        shapedCorners ? 26 : 20,
+        'intermediate smoothing scales with rem',
+      );
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+
+      for (const [direction, smoothing] of ['ltr', 'rtl'].flatMap((direction) =>
+        [0, 0.5, 1].map((smoothing) => [direction, smoothing]),
+      )) {
         await set(
           `<div dir="${direction}" class="bk-group bk-group--merge">${[0, 1, 2]
             .map((index) => button(`contour-${index}`, 'bk--outlined'))
@@ -547,6 +615,21 @@ try {
               'style="--bk-radius:5px;--bk-border-width:3px"',
             ),
         );
+        await page.locator('main').evaluate((main, smoothing) => {
+          main.style.setProperty('--bk-corner-smoothing', smoothing);
+        }, String(smoothing));
+        const radius = shapedCorners ? 10 + 6 * smoothing : 10;
+        for (const [index, corners] of [
+          [0, [radius, 0, radius, 0]],
+          [1, [0, 0, 0, 0]],
+          [2, [0, radius, 0, radius]],
+        ])
+          check(
+            (await measure(`contour-${index}`)).corners.every(
+              (value, corner) => parseFloat(value) === corners[corner],
+            ),
+            `${direction}/${smoothing} Merge ${index} preserves logical outer and internal corners`,
+          );
         for (const id of [
           'contour-0',
           'contour-1',
@@ -569,7 +652,7 @@ try {
           });
           check(
             host.equals(await element.screenshot()),
-            `${direction}/${id} host and Pressed rasterized contours match`,
+            `${direction}/${smoothing}/${id} host and Pressed rasterized contours match`,
           );
           await element.evaluate((button) => {
             button.removeAttribute('data-bk-pressed');
@@ -578,12 +661,14 @@ try {
           await element.hover();
           check(
             host.equals(await element.screenshot()),
-            `${direction}/${id} host and Hover rasterized contours match`,
+            `${direction}/${smoothing}/${id} host and Hover rasterized contours match`,
           );
           await page.mouse.move(1190, 890);
         }
         if (output)
-          await page.screenshot({ path: join(output, `${name}-rounded-${direction}.png`) });
+          await page.screenshot({
+            path: join(output, `${name}-rounded-${direction}-${smoothing}.png`),
+          });
       }
 
       const removedCornerEnhancements = await page.evaluate(() => {
@@ -606,7 +691,17 @@ try {
           .map((size) => button(`fallback-${size}`, `bk--${size}`))
           .join('') +
           button('fallback-height', '', 'Save', 'style="--bk-height:80px"') +
-          button('fallback-radius', '', 'Save', 'style="--bk-radius:5px"'),
+          button('fallback-radius', '', 'Save', 'style="--bk-radius:5px"') +
+          [0, 0.5, 1]
+            .map((smoothing) =>
+              button(
+                `fallback-smoothing-${smoothing * 100}`,
+                '',
+                'Save',
+                `style="--bk-corner-smoothing:${smoothing}"`,
+              ),
+            )
+            .join(''),
       );
       for (const [id, radius] of [
         ['lt', 6],
@@ -615,6 +710,9 @@ try {
         ['lg', 12],
         ['height', 19],
         ['radius', 5],
+        ['smoothing-0', 10],
+        ['smoothing-50', 10],
+        ['smoothing-100', 10],
       ]) {
         const value = await measure(`fallback-${id}`);
         near(parseFloat(value.radius), radius, `${id} keeps original fallback radius`);

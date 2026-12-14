@@ -118,10 +118,20 @@
   --_bk-shape: 9999px;
 }
 
-@supports (corner-shape: superellipse(1.5)) {
+@supports (corner-shape: superellipse(calc(1 + 0.5 * clamp(0, 0.5, 1)))) {
   .bk:where(:not(.bk--square, .bk--round)) {
-    --_bk-shape: max(0px, calc(var(--_bk-height) * 0.375 - 0.03125rem));
-    corner-shape: superellipse(1.5);
+    --_bk-corner-smoothing: clamp(0, var(--bk-corner-smoothing, 1), 1);
+    --_bk-shape: max(
+      0px,
+      calc(
+        var(--_bk-height) /
+        4 -
+        0.0625rem +
+        (var(--_bk-height) / 8 + 0.03125rem) *
+        var(--_bk-corner-smoothing)
+      )
+    );
+    corner-shape: superellipse(calc(1 + 0.5 * var(--_bk-corner-smoothing)));
   }
 
   .bk:where(:not(.bk--square, .bk--round))::before {

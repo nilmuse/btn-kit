@@ -316,10 +316,26 @@ try {
       }
 
       for (const variant of ['contained', 'outlined', 'text']) {
-        for (const direction of ['leave', 'return']) {
-          await page.evaluate((variant) => {
-            window.pointer.className = `bk bk--${variant}`;
-          }, variant);
+        for (const [direction, smoothing, mergeDirection] of [
+          ['leave', 0],
+          ['return', 0.5],
+          ['leave', 1],
+          ['leave', 0.5, 'ltr'],
+          ['leave', 0.5, 'rtl'],
+        ]) {
+          await page.evaluate(
+            ({ variant, smoothing, mergeDirection }) => {
+              window.pointer.className = `bk bk--${variant}`;
+              window.pointer.style.setProperty('--bk-corner-smoothing', smoothing);
+              const group = window.pointer.parentElement;
+              group.classList.toggle('bk-group', !!mergeDirection);
+              group.classList.toggle('bk-group--merge', !!mergeDirection);
+              group.dir = mergeDirection || 'ltr';
+              group.style.setProperty('--bk-corner-smoothing', smoothing);
+              document.querySelector('#native-key').className = `bk bk--${variant}`;
+            },
+            { variant, smoothing: String(smoothing), mergeDirection },
+          );
           await page.locator('#pointer').hover();
           await page.waitForTimeout(270);
           await page.mouse.down();
@@ -335,7 +351,7 @@ try {
             await window.hoverWave.ready;
             window.hoverWave.currentTime = 150;
           });
-          const contour = await page.locator('#pointer').evaluate((element) => {
+          const contour = await page.locator('#pointer').evaluate((element, smoothing) => {
             const host = getComputedStyle(element);
             const layer = getComputedStyle(element, '::before');
             return {
@@ -343,13 +359,18 @@ try {
                 host.borderRadius === layer.borderRadius &&
                 host.getPropertyValue('corner-shape') === layer.getPropertyValue('corner-shape'),
               radius: host.borderStartStartRadius,
-              expected: CSS.supports('corner-shape', 'superellipse(1.5)') ? '16px' : '10px',
+              expected: CSS.supports(
+                'corner-shape',
+                'superellipse(calc(1 + 0.5 * clamp(0, 0.5, 1)))',
+              )
+                ? `${10 + 6 * smoothing}px`
+                : '10px',
               mask: layer.maskImage,
             };
-          });
+          }, smoothing);
           check(
             contour.matches && contour.radius === contour.expected && contour.mask !== 'none',
-            `${variant}/${direction} actual Ripple shares the button corner contour`,
+            `${variant}/${smoothing}/${mergeDirection || 'standalone'} actual Ripple shares the button corner contour`,
             contour,
           );
           await page.mouse.move(1050, 850);
@@ -427,7 +448,15 @@ try {
       }
       await page.evaluate(() => {
         window.pointer.className = 'bk';
+        window.pointer.style.removeProperty('--bk-corner-smoothing');
+        const group = window.pointer.parentElement;
+        group.classList.remove('bk-group', 'bk-group--merge');
+        group.removeAttribute('dir');
+        group.style.removeProperty('--bk-corner-smoothing');
+        document.querySelector('#native-key').className = 'bk';
       });
+      await page.locator('#pointer').hover();
+      await page.waitForTimeout(270);
 
       await page.evaluate(() => {
         window.pointer.style.setProperty('--bk-state-duration', '240ms');

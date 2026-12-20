@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   publish:
-    if: github.event.release.prerelease
     runs-on: ubuntu-latest
     env:
       BTN_KIT_TEST_OUTPUT: .work/checks
@@ -24,18 +23,21 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
           cache: npm
-      - name: Validate dev release
+      - name: Validate release
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           node <<'NODE'
           const assert = require('node:assert/strict');
           const { name, version } = require('./package.json');
           assert.equal(name, 'btn-kit');
-          assert.match(version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.(0|[1-9]\d*)$/);
+          assert.match(version, process.env.RELEASE_PRERELEASE === 'true'
+            ? /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.(0|[1-9]\d*)$/
+            : /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
           assert.equal(process.env.RELEASE_TAG, `v${version}`);
           NODE
       - run: npm install -g npm@latest
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chromium webkit
-      - run: npm publish --tag dev --access public --provenance
+      - run: npm publish --tag ${{ github.event.release.prerelease && 'dev' || 'latest' }} --access public --provenance

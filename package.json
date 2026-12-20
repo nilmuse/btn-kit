@@ -1,6 +1,6 @@
 {
   "name": "btn-kit",
-  "version": "1.0.0-dev.4",
+  "version": "1.0.0",
   "description": "A compact, parameter-driven CSS button system with inherited themes, sizes, shapes and visual states.",
   "author": "Maxim <m@nilmuse.com>",
   "homepage": "https://btn-kit.nilmuse.com",

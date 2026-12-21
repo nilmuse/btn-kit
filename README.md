@@ -245,4 +245,4 @@ btn-kit targets Chrome/Edge 120+, Firefox 128+ and Safari/iOS 16.4+. Testing the
 
 ## License
 
-MIT
+[MIT](./LICENSE)

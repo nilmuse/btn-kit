@@ -1,10 +1,10 @@
 {
   "name": "btn-kit",
-  "version": "1.0.0",
-  "description": "A compact, parameter-driven CSS button system with inherited themes, sizes, shapes and visual states.",
-  "author": "Maxim <m@nilmuse.com>",
-  "homepage": "https://btn-kit.nilmuse.com",
+  "version": "1.0.1",
+  "description": "Customizable CSS button system with interactive states, optional ripple effects, and Vue integration.",
+  "author": "Max Gordeev <m@nilmuse.com>",
   "license": "MIT",
+  "homepage": "https://btn-kit.nilmuse.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nilmuse/btn-kit.git"
@@ -86,12 +86,15 @@
   },
   "keywords": [
     "button",
-    "css",
-    "custom-properties",
-    "theme",
-    "icon",
-    "spinner",
-    "group"
+    "css-buttons",
+    "button-component",
+    "button-styles",
+    "button-group",
+    "css-custom-properties",
+    "ripple-effect",
+    "loading-button",
+    "design-system",
+    "vue"
   ],
   "types": "./dist/index.d.ts",
   "style": "./dist/btn-kit.css",

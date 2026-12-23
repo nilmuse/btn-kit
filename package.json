@@ -1,8 +1,8 @@
 {
   "name": "btn-kit",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Customizable CSS button system with interactive states, optional ripple effects, and Vue integration.",
-  "author": "Max Gordeev <m@nilmuse.com>",
+  "author": "Max Efremov <m@nilmuse.com>",
   "license": "MIT",
   "homepage": "https://btn-kit.nilmuse.com",
   "repository": {
